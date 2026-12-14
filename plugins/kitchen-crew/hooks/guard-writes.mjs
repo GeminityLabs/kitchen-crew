@@ -1,4 +1,5 @@
-// PreToolUse hook (Write, Edit): poison-taster writes only test files; michelin-judge only its memory folder.
+// PreToolUse hook (Write, Edit): poison-taster writes only test files and docs/specs/**/*.verify.md reports;
+// michelin-judge only its memory folder.
 import path from 'node:path';
 import { crewAgent, decide, failOpen, guardIsOff, readInput, runHook } from './lib.mjs';
 
@@ -37,6 +38,13 @@ const projectRelatives = (filePath, cwd) => {
   return { rels, shown: rels[0] ?? target };
 };
 
+// Verification reports: *.verify.md anywhere under the project's docs/specs/ (rel is already normalized).
+const VERIFY_REPORT = new RegExp('^docs/specs/(?:[^/]+/)*[^/]+\\.verify\\.md$', CASE_INSENSITIVE ? 'i' : '');
+const isVerifyReport = (rel) => VERIFY_REPORT.test(rel);
+const SPECS_DIR = new RegExp('^docs/specs/', CASE_INSENSITIVE ? 'i' : '');
+// Under docs/specs/ only reports are writable, so a test-named subfolder cannot expose the specs.
+const tasterMayWrite = (rel) => (SPECS_DIR.test(rel) ? isVerifyReport(rel) : isTestPath(rel));
+
 const isTestPath = (rel) => {
   const parts = rel.split('/');
   const file = parts.pop() ?? '';
@@ -58,10 +66,10 @@ runHook(() => {
   const { rels, shown: rel } = projectRelatives(toolInput.file_path, cwd);
 
   if (agent === 'poison-taster') {
-    if (rels.some(isTestPath)) return;
+    if (rels.some(tasterMayWrite)) return;
     decide(
       'deny',
-      `kitchen-crew: poison-taster may only write tests, fixtures, mocks, and test configs inside the project, not \`${rel}\`. ` +
+      `kitchen-crew: poison-taster may only write tests, fixtures, mocks, test configs, and docs/specs/**/*.verify.md reports inside the project, not \`${rel}\`. ` +
         'If product code must change, report it to the main session instead.',
     );
   }

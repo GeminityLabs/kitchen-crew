@@ -39,15 +39,15 @@ If master-chef asks a question or wants a new dependency, ask the user before co
 
 ## 3. Verify [Coding]
 
-Delegate to `kitchen-crew:poison-taster` in "after coding" mode to run the full suite (typecheck, lint, unit tests, and E2E where available). If something fails because of the code, send the failures back to master-chef and verify again.
+Delegate to `kitchen-crew:poison-taster` in "after coding" mode to run the full suite (typecheck, lint, unit tests, and E2E where available), and to write the verification report next to the spec: for `docs/specs/<name>.md`, the report is `docs/specs/<name>.verify.md`. If something fails because of the code, send the failures back to master-chef and verify again; the report is rewritten on each run.
 
 ## 4. Review [Review]
 
-Delegate to `kitchen-crew:michelin-judge` with the spec path. Comment with the verdict and the critical items.
+Delegate to `kitchen-crew:michelin-judge` with the spec path and the verification report path. Comment with the verdict and the critical items.
 
 - **PASS:** go to step 5.
 - **FAIL:** send the critical items to `kitchen-crew:master-chef` to fix, run step 3 again, then review again.
-- At most **3 review rounds**. After the third FAIL, set **[Blocked]**, comment with what is blocking, and report to the user. Stop.
+- At most **3 review rounds**. After the third FAIL, set **[Blocked]**, comment with what is blocking, and report to the user with the verification report path. Stop.
 
 ## 5. Summary [Awaiting approval]
 
@@ -55,6 +55,7 @@ Report to the user and, when tracking is on, comment as `**[kitchen-keeper]**`:
 
 - Files changed.
 - Test results (pass/fail counts) and what could not be verified.
+- Verification report: `docs/specs/<name>.verify.md`.
 - Review verdict and the number of rounds.
 - Migrations, new environment variables, or deploy steps to note.
 

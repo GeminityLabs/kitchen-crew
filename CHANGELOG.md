@@ -2,6 +2,15 @@
 
 All notable changes to the kitchen-crew plugin. Each entry says whether projects set up with `/kitchen-crew:setup` need changes. When they do, run `/kitchen-crew:upgrade` in each project after updating the plugin.
 
+## 0.2.1
+
+**Project changes needed: no.**
+
+### Changed
+
+- `poison-taster` may also write verification reports: files ending in `.verify.md` anywhere under the project's `docs/specs/`. It still cannot edit the specs themselves.
+- `/kitchen-crew:cook` has poison-taster write `docs/specs/<name>.verify.md` in the Verify step, passes it to michelin-judge, and lists it in the summary.
+
 ## 0.2.0
 
 **Project changes needed: no.** Projects set up with 0.1.0 keep working without changes to `CLAUDE.md` or `scripts/`. Optionally, run `/kitchen-crew:upgrade` to add the new "kitchen-crew commands" section and the template version marker.
