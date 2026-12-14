@@ -1,0 +1,29 @@
+{
+  "description": "kitchen-crew safety rails: guard push/merge/deploy/publish commands and restrict poison-taster and michelin-judge writes. Set KITCHEN_CREW_GUARD=off to disable.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard-commands.mjs"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/guard-writes.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

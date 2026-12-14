@@ -1,7 +1,7 @@
 {
   "name": "kitchen-crew",
   "owner": {
-    "name": "kryptopoo"
+    "name": "GeminityLabs"
   },
   "description": "kitchen-crew: a coder, a QA/tester, and a code reviewer subagent for Claude Code, with a spec-first workflow.",
   "plugins": [

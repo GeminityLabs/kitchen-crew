@@ -1,3 +1,4 @@
+<!-- kitchen-crew template: 0.2.0 -->
 # [Project name]
 
 <!-- Shared template. Put this file at the repo root, fill in the [..] placeholders, and delete sections that do not apply. -->
@@ -54,6 +55,13 @@ The main session acts as the coordinator, called `kitchen-keeper`. The subagents
 5. **Review** [Review]. Delegate to `michelin-judge`. On a FAIL verdict, fix the critical items and review again. At most 3 rounds; after that, set the task to [Blocked] and report to the user.
 6. **Human approval** [Awaiting approval]. Summarize the changes, test results, and review results for the user. Commit only when the user agrees.
 7. **Done** [Done]. Set automatically when the issue is closed (for example by a merged PR that says `Closes #<number>`). Do not close issues yourself.
+
+## kitchen-crew commands
+
+- `/kitchen-crew:spec <short description>`: ask a few questions, then write a spec to `docs/specs/`.
+- `/kitchen-crew:cook <path-to-spec>`: run the workflow above for one approved spec.
+- `/kitchen-crew:upgrade`: compare this file and `scripts/set-stage.sh` with the latest templates after a plugin update.
+- Plugin hooks deny push, merge, deploy, and publish commands from subagents, and ask before running them in the main session. Set `KITCHEN_CREW_GUARD=off` to turn the hooks off.
 
 ## Task tracking (GitHub Projects)
 

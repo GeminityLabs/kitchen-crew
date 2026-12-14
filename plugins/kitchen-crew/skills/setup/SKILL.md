@@ -14,7 +14,7 @@ The templates live in the `templates/` folder next to this SKILL.md.
 
 2. **CLAUDE.md**
    - If the repo has no `CLAUDE.md`, copy `templates/CLAUDE.md` to the repo root.
-   - If it already has one, do not overwrite it. Show the user which sections from the template are missing (Workflow, Task tracking, Hard rules), and add them only after the user agrees.
+   - If it already has one, do not overwrite it. Show the user which sections from the template are missing (Workflow, kitchen-crew commands, Task tracking, Hard rules), and add them only after the user agrees.
 
 3. **Board script.** Copy `templates/scripts/set-stage.sh` to `scripts/set-stage.sh` and make it executable. If the file already exists, ask before replacing it.
 
