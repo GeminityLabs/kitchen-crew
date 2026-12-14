@@ -43,7 +43,7 @@ The plugin adds `PreToolUse` hooks, so the rails above are enforced, not just re
 - **Push, merge, release, deploy, publish.** `git push`, `gh pr merge`, `gh release create`, `vercel deploy`, `vercel --prod`, `vercel promote`, bare `vercel` or `vercel <path>` (both deploy), `vercel redeploy`, `vercel rollback`, `railway up`/`deploy`/`redeploy`, `supabase db push`, `supabase db reset --linked` (or `--db-url`), `supabase functions deploy`, `supabase secrets set`, `eas build`/`submit`/`update`, and `npm`/`pnpm`/`yarn publish`. The hook looks through chains (`&&`, `;`, `|`), `bash -c "..."`, `$(...)`, `if`/`for` blocks, wrappers such as `npx`, `pnpm exec`, `sudo`, and `timeout`, and PowerShell `Invoke-Expression` and `Start-Process`, in both the Bash and PowerShell tools.
   - From a subagent: **denied**, with a message telling the agent to report back to the main session.
   - From the main session: Claude Code **asks** you to confirm.
-- **poison-taster writes only test files**: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `__mocks__/`, `fixtures/`, and Vitest, Playwright, and Detox configs.
+- **poison-taster writes only test files**: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `__mocks__/`, `fixtures/`, and Vitest, Playwright, and Detox configs, plus verification reports (`*.verify.md` under `docs/specs/`). It cannot edit the specs themselves.
 - **michelin-judge writes only to its memory** in `.claude/agent-memory/kitchen-crew-michelin-judge/`.
 
 Everything else passes through untouched. To turn the hooks off, start Claude Code with `KITCHEN_CREW_GUARD=off` in its environment.
