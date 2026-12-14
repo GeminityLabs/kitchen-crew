@@ -14,13 +14,14 @@ The agents are tuned for this stack: TypeScript, Next.js, React Native with Expo
 ## Workflow
 
 ```
-Spec  ->  Tests  ->  Coding  ->  Review  ->  Awaiting approval  ->  Done
- you    poison-    master-    michelin-        you
-        taster     chef       judge
-                     ^           |
-                     +-- FAIL ---+   (max 3 rounds, then Blocked)
+(Backlog) ->  Spec  ->  Tests  ->  Coding  ->  Review  ->  Awaiting approval  ->  Done
+ optional      you    poison-    master-    michelin-        you
+                      taster     chef       judge
+                                   ^           |
+                                   +-- FAIL ---+   (max 3 rounds, then Blocked)
 ```
 
+0. Optionally, ideas wait as issues in Backlog until you spec them.
 1. You write and approve a spec in `docs/specs/`.
 2. `poison-taster` writes tests from the spec.
 3. `master-chef` implements until the tests pass; `poison-taster` runs the full suite.
@@ -97,9 +98,11 @@ gh project create --owner "@me" --title "Dev board"
 ```
 
 In the GitHub web UI, set the project's `Status` field options to exactly:
-`Spec`, `Tests`, `Coding`, `Review`, `Awaiting approval`, `Blocked`, `Done`.
+`Backlog`, `Spec`, `Tests`, `Coding`, `Review`, `Awaiting approval`, `Blocked`, `Done`.
 
 Then put the owner and project number into the "Task tracking" section of your `CLAUDE.md`.
+
+Already have a board from 0.2.1 or earlier? Add a `Backlog` option as the first one in the same field. Boards without it keep working; only the manual `scripts/set-stage.sh <n> "Backlog"` step fails, and it lists the columns the board has.
 
 ## Usage
 
@@ -107,6 +110,7 @@ Then put the owner and project number into the "Task tracking" section of your `
 | --- | --- |
 | `/kitchen-crew:setup` | Adds the workflow files to a project (once per project). |
 | `/kitchen-crew:spec <short description>` | Asks up to 5 questions, then writes `docs/specs/<name>.md`. Never writes code. |
+| `/kitchen-crew:spec #<issue>` | Same, starting from a backlog issue. Comments the spec link on the issue and, when board tracking is on, moves it to Spec. |
 | `/kitchen-crew:cook <path-to-spec>` | Runs the workflow for one spec: tests, code, verify, review (max 3 rounds), summary. Never commits, pushes, or merges. |
 | `/kitchen-crew:upgrade` | After a plugin update, compares your `CLAUDE.md` and `scripts/set-stage.sh` with the new templates and applies the changes you approve, one by one. |
 
@@ -115,6 +119,8 @@ A typical task:
 ```
 /kitchen-crew:spec add password reset by email
 ```
+
+Or capture ideas in the Backlog column first (`gh issue create`, then `scripts/set-stage.sh <n> "Backlog"`) and spec one later with `/kitchen-crew:spec #<n>`.
 
 Review and approve the spec, then:
 

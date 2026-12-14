@@ -2,6 +2,23 @@
 
 All notable changes to the kitchen-crew plugin. Each entry says whether projects set up with `/kitchen-crew:setup` need changes. When they do, run `/kitchen-crew:upgrade` in each project after updating the plugin.
 
+## 0.2.2
+
+**Project changes needed: optional.** Projects keep working without changes. To use the backlog:
+
+1. Run `/kitchen-crew:upgrade` to add the Backlog column and the "Capture an idea" steps to `CLAUDE.md`.
+2. In the GitHub web UI, add a `Backlog` option as the first one in the board's `Status` field.
+
+### Added
+
+- Backlog column on the board, before Spec, for ideas that are not specced yet.
+- `/kitchen-crew:spec #<issue>` starts a spec from a backlog issue: it reads the issue, adds an `Issue: #<n>` line to the spec, comments the spec link on the issue, and moves it to Spec. The link comment is posted even when board tracking is off; the move needs tracking. It never edits the issue itself. Only `#<n>` counts as an issue; a bare number is part of the description.
+
+### Changed
+
+- `/kitchen-crew:cook` finds the task's issue from the spec's `Issue:` line first (if that issue is open), then by searching open issues' bodies and comments, asking you when several match.
+- CLAUDE.md template marker is now 0.2.2.
+
 ## 0.2.1
 
 **Project changes needed: no.**
