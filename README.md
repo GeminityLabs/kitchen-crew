@@ -36,6 +36,28 @@ Each step moves the task's issue across the GitHub Projects board, and each agen
 - The reviewer has no write tools; the tester may only touch test files.
 - On GitHub, agents may only create issues, comment, and update the board.
 
+### Safety hooks
+
+The plugin adds `PreToolUse` hooks, so the rails above are enforced, not just requested in prompts:
+
+- **Push, merge, release, deploy, publish.** `git push`, `gh pr merge`, `gh release create`, `vercel deploy`, `vercel --prod`, `vercel promote`, bare `vercel` or `vercel <path>` (both deploy), `vercel redeploy`, `vercel rollback`, `railway up`/`deploy`/`redeploy`, `supabase db push`, `supabase db reset --linked` (or `--db-url`), `supabase functions deploy`, `supabase secrets set`, `eas build`/`submit`/`update`, and `npm`/`pnpm`/`yarn publish`. The hook looks through chains (`&&`, `;`, `|`), `bash -c "..."`, `$(...)`, `if`/`for` blocks, wrappers such as `npx`, `pnpm exec`, `sudo`, and `timeout`, and PowerShell `Invoke-Expression` and `Start-Process`, in both the Bash and PowerShell tools.
+  - From a subagent: **denied**, with a message telling the agent to report back to the main session.
+  - From the main session: Claude Code **asks** you to confirm.
+- **poison-taster writes only test files**: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `__mocks__/`, `fixtures/`, and Vitest, Playwright, and Detox configs.
+- **michelin-judge writes only to its memory** in `.claude/agent-memory/kitchen-crew-michelin-judge/`.
+
+Everything else passes through untouched. To turn the hooks off, start Claude Code with `KITCHEN_CREW_GUARD=off` in its environment.
+
+The hooks need Node.js on the `PATH`. If a hook cannot run or gets input it does not understand, it lets the action through and prints a warning, so a broken hook never blocks your work.
+
+**Limitations.** The hooks are a guard rail, not a sandbox:
+
+- They match the CLI commands listed above, as Claude writes them. A deploy hidden behind a package script (`pnpm release`), a script file, an alias, or a remote or container shell (`ssh host ...`, `docker run ...`) is not caught.
+- They do not stop database writes that bypass the Supabase CLI, such as `psql` against a production connection string.
+- The write rules cover the Write and Edit tools only. poison-taster and michelin-judge also have Bash, so a shell command such as `sed -i` or `cat > file` can still change other files; their prompts forbid it, but no hook enforces it.
+
+Keep production credentials out of the environment Claude runs in.
+
 ## Install
 
 ### As a plugin (recommended)
@@ -43,7 +65,7 @@ Each step moves the task's issue across the GitHub Projects board, and each agen
 In Claude Code:
 
 ```
-/plugin marketplace add kryptopoo/kitchen-crew
+/plugin marketplace add GeminityLabs/kitchen-crew
 /plugin install kitchen-crew@kitchen-crew
 ```
 
@@ -81,17 +103,53 @@ Then put the owner and project number into the "Task tracking" section of your `
 
 ## Usage
 
+| Command | What it does |
+| --- | --- |
+| `/kitchen-crew:setup` | Adds the workflow files to a project (once per project). |
+| `/kitchen-crew:spec <short description>` | Asks up to 5 questions, then writes `docs/specs/<name>.md`. Never writes code. |
+| `/kitchen-crew:cook <path-to-spec>` | Runs the workflow for one spec: tests, code, verify, review (max 3 rounds), summary. Never commits, pushes, or merges. |
+| `/kitchen-crew:upgrade` | After a plugin update, compares your `CLAUDE.md` and `scripts/set-stage.sh` with the new templates and applies the changes you approve, one by one. |
+
+A typical task:
+
 ```
-Write a spec for <feature> and save it to docs/specs/<name>.md
+/kitchen-crew:spec add password reset by email
 ```
 
 Review and approve the spec, then:
 
 ```
-Implement docs/specs/<name>.md following the workflow
+/kitchen-crew:cook docs/specs/password-reset.md
 ```
 
+`cook` and `upgrade` only run when you call them; Claude does not start them on its own.
+
 New to this? Start small: after making a change yourself, ask Claude to "use michelin-judge to review the current changes", then add the other agents as you get comfortable.
+
+## Updating
+
+```
+claude plugin update kitchen-crew@kitchen-crew
+```
+
+Restart Claude Code (or run `/reload-plugins`), then check [CHANGELOG.md](CHANGELOG.md). If the entry says **Project changes needed: yes**, run `/kitchen-crew:upgrade` in each project. It shows each change and applies only the ones you approve, keeping your own edits and filled-in values.
+
+## Development
+
+Load the plugin from a checkout instead of the installed copy:
+
+```
+claude --plugin-dir ./plugins/kitchen-crew
+```
+
+Checks (also run in CI):
+
+```
+claude plugin validate .
+claude plugin validate plugins/kitchen-crew
+node --test "tests/hooks/*.test.mjs"
+shellcheck plugins/kitchen-crew/skills/setup/templates/scripts/set-stage.sh
+```
 
 ## Repository layout
 
@@ -100,7 +158,11 @@ New to this? Start small: after making a change yourself, ask Claude to "use mic
 plugins/kitchen-crew/
   .claude-plugin/plugin.json           plugin manifest
   agents/                              master-chef, poison-taster, michelin-judge
+  hooks/                               safety hooks (hooks.json and Node scripts)
   skills/setup/                        /kitchen-crew:setup and its templates
+  skills/spec/, cook/, upgrade/        the other slash commands
+tests/hooks/                           hook tests (node --test)
+CHANGELOG.md                           release notes
 ```
 
 ## License
