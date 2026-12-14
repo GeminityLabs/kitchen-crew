@@ -247,3 +247,103 @@ describe('guard-writes r3: cwd inside a test folder, CLAUDE_PROJECT_DIR is the p
     expectDecision(runHook(GUARD_WRITES, input, { env }), 'deny');
   });
 });
+
+// ---- 0.2.1: poison-taster may write verification reports under docs/specs/ ----
+
+describe('0.2.1: verification reports', () => {
+  const ALLOWED = [
+    'docs/specs/login.verify.md',
+    'docs/specs/auth/login.verify.md',
+    'docs/specs/a/b/c.verify.md',
+  ];
+  const DENIED = [
+    'docs/specs/login.md',
+    'docs/specs/login.verify.txt',
+    'docs/specs/login.verify.md.bak',
+    'docs/login.verify.md',
+    'src/x.verify.md',
+    'docs/specs/../../src/x.verify.md',
+    'docs/specs/../src/x.verify.md',
+    'apps/web/docs/specs/x.verify.md',
+  ];
+
+  for (const agent of TASTERS) {
+    for (const [name, mk] of [['Write', write], ['Edit', edit]]) {
+      for (const rel of ALLOWED) {
+        test(`[${agent}] ${name} allow: ${rel}`, () => {
+          expectPass(runHook(GUARD_WRITES, mk(abs(rel), agent)));
+        });
+      }
+      for (const rel of DENIED) {
+        test(`[${agent}] ${name} deny: ${rel}`, () => {
+          expectDecision(runHook(GUARD_WRITES, mk(abs(rel), agent)), 'deny');
+        });
+      }
+      test(`[${agent}] ${name} deny: /tmp/docs/specs/x.verify.md (outside project)`, () => {
+        expectDecision(runHook(GUARD_WRITES, mk('/tmp/docs/specs/x.verify.md', agent)), 'deny');
+      });
+      test(`[${agent}] ${name} allow: relative docs/specs/login.verify.md resolves against cwd`, () => {
+        expectPass(runHook(GUARD_WRITES, mk('docs/specs/login.verify.md', agent)));
+      });
+      test(`[${agent}] ${name} deny: relative docs/specs/../../src/x.verify.md`, () => {
+        expectDecision(runHook(GUARD_WRITES, mk('docs/specs/../../src/x.verify.md', agent)), 'deny');
+      });
+    }
+
+    test(`[${agent}] Windows: C:\\proj\\docs\\specs\\login.verify.md is allowed`, () => {
+      const input = write('C:\\proj\\docs\\specs\\login.verify.md', agent, 'C:\\proj');
+      expectPass(runHook(GUARD_WRITES, input));
+    });
+    test(`[${agent}] Windows: C:\\proj\\docs\\specs\\login.md is denied`, () => {
+      const input = write('C:\\proj\\docs\\specs\\login.md', agent, 'C:\\proj');
+      expectDecision(runHook(GUARD_WRITES, input), 'deny');
+    });
+
+    test(`[${agent}] cwd apps/web with CLAUDE_PROJECT_DIR: project-root docs/specs/x.verify.md is allowed`, () => {
+      const env = makeEnv({ CLAUDE_PROJECT_DIR: '/home/u/proj' });
+      const input = write('/home/u/proj/docs/specs/x.verify.md', agent, '/home/u/proj/apps/web');
+      expectPass(runHook(GUARD_WRITES, input, { env }));
+    });
+    test(`[${agent}] cwd apps/web with CLAUDE_PROJECT_DIR: apps/web/docs/specs/x.verify.md is denied`, () => {
+      const env = makeEnv({ CLAUDE_PROJECT_DIR: '/home/u/proj' });
+      const input = write('/home/u/proj/apps/web/docs/specs/x.verify.md', agent, '/home/u/proj/apps/web');
+      expectDecision(runHook(GUARD_WRITES, input, { env }), 'deny');
+    });
+  }
+
+  for (const agent of JUDGES) {
+    test(`[${agent}] write docs/specs/login.verify.md is still denied`, () => {
+      expectDecision(runHook(GUARD_WRITES, write(abs('docs/specs/login.verify.md'), agent)), 'deny');
+    });
+  }
+
+  test('master-chef writing docs/specs/login.verify.md is allowed', () => {
+    const input = write(abs('docs/specs/login.verify.md'), 'kitchen-crew:master-chef');
+    expectPass(runHook(GUARD_WRITES, input));
+  });
+});
+
+describe('0.2.1: docs/specs allows only *.verify.md for poison-taster', () => {
+  const DENIED = [
+    'docs/specs/e2e/checkout.md',
+    'docs/specs/tests/login.md',
+    'docs/specs/fixtures/x.md',
+    'docs/specs/__tests__/x.ts',
+    'docs/specs/login.spec.md',
+    'docs/specs/login.test.md',
+  ];
+  const ALLOWED = ['docs/specs/e2e/checkout.verify.md', 'tests/x.ts', 'docs/guide.test.md'];
+
+  for (const agent of TASTERS) {
+    for (const rel of DENIED) {
+      test(`[${agent}] Write deny: ${rel}`, () => {
+        expectDecision(runHook(GUARD_WRITES, write(abs(rel), agent)), 'deny');
+      });
+    }
+    for (const rel of ALLOWED) {
+      test(`[${agent}] Write allow: ${rel}`, () => {
+        expectPass(runHook(GUARD_WRITES, write(abs(rel), agent)));
+      });
+    }
+  }
+});
