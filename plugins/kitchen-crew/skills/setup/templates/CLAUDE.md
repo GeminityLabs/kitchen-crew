@@ -1,4 +1,4 @@
-<!-- kitchen-crew template: 0.2.0 -->
+<!-- kitchen-crew template: 0.2.2 -->
 # [Project name]
 
 <!-- Shared template. Put this file at the repo root, fill in the [..] placeholders, and delete sections that do not apply. -->
@@ -48,7 +48,9 @@ Add native dep:   [npx expo install <package>]
 
 The main session acts as the coordinator, called `kitchen-keeper`. The subagents are `master-chef` (coder), `poison-taster` (QA/tester), and `michelin-judge` (code reviewer); when they are installed as the kitchen-crew plugin, their full names carry the plugin prefix, such as `kitchen-crew:poison-taster`. Every task goes through these steps, in order. The board column to set at each step is shown in brackets (see "Task tracking" below).
 
-1. **Spec** [Spec]. Each task has a file in `docs/specs/` with: goal, scope, acceptance criteria, and what is out of scope. If there is no spec or it is ambiguous, ask the user before any coding starts. Once the user approves the spec, create the task's issue.
+Ideas that are not specced yet live as issues in [Backlog]. `/kitchen-crew:spec #<issue>` turns one into a spec.
+
+1. **Spec** [Spec]. Each task has a file in `docs/specs/` with: goal, scope, acceptance criteria, and what is out of scope. If there is no spec or it is ambiguous, ask the user before any coding starts. Once the user approves the spec, create the task's issue, unless the spec has an `Issue: #<n>` line (it came from the backlog and already has one).
 2. **Tests first** [Tests]. Delegate to `poison-taster` to write tests from the spec.
 3. **Code** [Coding]. Implement until the tests pass (the main session does it, or delegates to `master-chef`).
 4. **Verify** [Coding]. Delegate to `poison-taster` to run the full suite.
@@ -58,7 +60,7 @@ The main session acts as the coordinator, called `kitchen-keeper`. The subagents
 
 ## kitchen-crew commands
 
-- `/kitchen-crew:spec <short description>`: ask a few questions, then write a spec to `docs/specs/`.
+- `/kitchen-crew:spec <short description>` or `/kitchen-crew:spec #<issue>`: ask a few questions, then write a spec to `docs/specs/`. With a backlog issue, it links the spec to the issue and moves it to [Spec].
 - `/kitchen-crew:cook <path-to-spec>`: run the workflow above for one approved spec.
 - `/kitchen-crew:upgrade`: compare this file and `scripts/set-stage.sh` with the latest templates after a plugin update.
 - Plugin hooks deny push, merge, deploy, and publish commands from subagents, and ask before running them in the main session. Set `KITCHEN_CREW_GUARD=off` to turn the hooks off.
@@ -68,9 +70,16 @@ The main session acts as the coordinator, called `kitchen-keeper`. The subagents
 All tasks live as GitHub issues on one shared GitHub Projects board. Only the main session updates the board; subagents never do.
 
 - Board: owner `[@me or org name]`, project number `[N]`. Export these before using the script: `export PROJECT_OWNER=[..] PROJECT_NUMBER=[..]`.
-- Columns (the project's `Status` field): Spec, Tests, Coding, Review, Awaiting approval, Blocked, Done.
+- Columns (the project's `Status` field): Backlog, Spec, Tests, Coding, Review, Awaiting approval, Blocked, Done.
 
-**Create the issue** after the spec is approved:
+**Capture an idea** in the backlog, before it has a spec:
+
+```
+gh issue create --title "<short idea title>" --body "<what and why, a few lines>"
+scripts/set-stage.sh <issue-number> "Backlog"
+```
+
+**Create the issue** after the spec is approved, if it did not start in the backlog:
 
 ```
 gh issue create --title "<short task title>" --body "Spec: docs/specs/<file>.md"

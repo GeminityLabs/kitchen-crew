@@ -20,7 +20,9 @@ You are the coordinator (`kitchen-keeper`). The subagents are `kitchen-crew:pois
    - **Board settings** in the "Task tracking" section: the project owner and number, and `scripts/set-stage.sh`.
 4. **Decide on tracking.** Tracking is on only if the board owner and number are filled in (not `[..]` placeholders) and `scripts/set-stage.sh` exists. If it is off, say once: "Board tracking skipped: <reason>." and do not mention it again.
    - Environment variables do not carry over between shell commands, so prefix every script call: `PROJECT_OWNER=<owner> PROJECT_NUMBER=<number> scripts/set-stage.sh <issue> "<Column>"`.
-   - Find the task's issue (`gh issue list --search "<spec file name> in:body"`). If there is none, create it with `gh issue create --title "<spec title>" --body "Spec: <spec path>"` and set it to **[Spec]**.
+   - Find the task's issue:
+     - If the spec has an `Issue: #<n>` line, use it, but check `gh issue view <n> --json state` first. If the issue does not exist or is closed, say so and fall back to the search below.
+     - Otherwise search open issues: `gh issue list --search "<spec file name> in:body,comments"`. If several match, prefer the one with a `**[kitchen-keeper]** Spec: <spec path>` comment or `Spec: <spec path>` in its body; if it is still unclear, ask the user. If there is none, create it with `gh issue create --title "<spec title>" --body "Spec: <spec path>"` and set it to **[Spec]**.
    - If any `gh` or `scripts/set-stage.sh` command fails, say so once, turn tracking off, and continue. Tracking must never block the work.
 
 In the steps below, **[Column]** means: when tracking is on, move the issue to that column with `scripts/set-stage.sh` as above. **Comment** means: when tracking is on, post a 3-6 line issue comment starting with the agent's name in bold brackets, such as `**[poison-taster]**`.

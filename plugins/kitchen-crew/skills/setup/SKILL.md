@@ -29,6 +29,6 @@ The templates live in the `templates/` folder next to this SKILL.md.
    gh project create --owner "@me" --title "Dev board"
    ```
 
-   Then, in the GitHub web UI, set the project's `Status` field options to exactly: Spec, Tests, Coding, Review, Awaiting approval, Blocked, Done.
+   Then, in the GitHub web UI, set the project's `Status` field options to exactly: Backlog, Spec, Tests, Coding, Review, Awaiting approval, Blocked, Done.
 
 7. **Report.** List the files created or changed and the placeholders still left for the user to fill. Do not commit; let the user review first.
