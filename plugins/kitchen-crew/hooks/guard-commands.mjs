@@ -19,6 +19,9 @@ const WRAPPERS = new Set([
 ]);
 const RUNNER_SUBCOMMANDS = new Set(['exec', 'dlx', 'x']);
 const RUNNER_VALUE_OPTS = new Set(['--filter', '-F', '-C', '--dir', '--prefix', '-w', '--workspace', '--cwd']);
+// Outside npm, -w / --workspace are plain switches.
+const NO_W_VALUE_OPTS = new Set([...RUNNER_VALUE_OPTS].filter((o) => o !== '-w' && o !== '--workspace'));
+const runnerValueOpts = (name) => (name === 'npm' ? RUNNER_VALUE_OPTS : NO_W_VALUE_OPTS);
 const DIR_OPTS = new Set(['--prefix', '-C', '--dir', '--cwd']);
 const FILTER_OPTS = new Set(['--filter', '-F', '-w', '--workspace']);
 const GIT_VALUE_OPTS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path']);
@@ -138,17 +141,6 @@ const isInsideProject = (resolvedPosix, fsPath, ctx) => {
   } catch {
     return true;
   }
-};
-
-const projectRelativeName = (resolvedPosix, token, ctx) => {
-  if (ctx.projectRoot) {
-    const baseNorm = normalizeForCompare(ctx.projectRoot);
-    const norm = normalizeForCompare(resolvedPosix);
-    if (norm.startsWith(`${baseNorm}/`)) {
-      return path.posix.normalize(slash(resolvedPosix)).slice(baseNorm.length + 1);
-    }
-  }
-  return path.posix.basename(slash(token));
 };
 
 const fileExists = (filePath) => {
@@ -367,6 +359,11 @@ const tokenize = (src, shell) => {
       }
     } else if (ch === '|' && src[i + 1] !== '|') {
       endSegment('|');
+    } else if (ch === '{' && /^\{(owner|repo|branch)\}/.test(src.slice(i))) {
+      const end = src.indexOf('}', i); // gh api placeholder, not a block
+      cur += src.slice(i, end + 1);
+      i = end;
+      inToken = true;
     } else if (';&|\n\r(){}'.includes(ch)) {
       endSegment(null);
     } else if (ch === ' ' || ch === '\t') {
@@ -618,6 +615,17 @@ const resolveSinglePackageDir = (dirOpt, baseDir, ctx) => {
   return null;
 };
 
+const findPnpmRoot = (baseDir, ctx) => {
+  let dir = baseDir || ctx.projectRoot;
+  while (dir) {
+    if (fileExists(path.join(dir, 'pnpm-workspace.yaml'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return ctx.projectRoot || null;
+};
+
 const resolveScriptInDir = (pkgDir, scriptName, depth, visited, ctx) => {
   const pkg = readJsonLimited(path.join(pkgDir, 'package.json'), ctx);
   if (!pkg) return { resolved: false, unreadable: true, hit: null };
@@ -692,24 +700,24 @@ const resolvePackageScript = (scriptName, { dirOpt, filters, recursive }, depth,
   return nameCheck(scriptName) ? `${scriptName} (script)` : null;
 };
 
-const inspectScriptFile = (token, { allowShellScan }, depth, baseDir, visited, ctx) => {
+const inspectScriptFile = (token, { allowShellScan, forceShell = false }, depth, baseDir, visited, ctx) => {
   const anchor = baseDir || ctx.projectRoot;
   const resolvedPosix = toPosixResolved(token, anchor);
   const resolvedFs = anchor ? path.resolve(anchor, token) : path.resolve(token);
   const inside = isInsideProject(resolvedPosix, resolvedFs, ctx);
 
-  if (allowShellScan && inside && (SHELL_SCRIPT_EXTS.test(token) || !path.posix.extname(slash(token)))) {
+  if (allowShellScan && inside && (forceShell || SHELL_SCRIPT_EXTS.test(token) || !path.posix.extname(slash(token)))) {
     const text = readFileLimited(resolvedFs, ctx);
     if (text !== null) {
       const key = `file\0${normalizeForCompare(resolvedPosix)}`;
       if (visited.has(key)) return null;
       const nextVisited = new Set(visited);
       nextVisited.add(key);
-      return findGuarded(text, 'bash', depth + 1, path.dirname(resolvedFs), nextVisited, ctx);
+      return findGuarded(text, 'bash', depth + 1, baseDir, nextVisited, ctx);
     }
   }
 
-  const nameToCheck = inside ? projectRelativeName(resolvedPosix, token, ctx) : path.posix.basename(slash(token));
+  const nameToCheck = path.posix.basename(slash(token));
   return nameCheck(nameToCheck) ? `${nameToCheck} (script)` : null;
 };
 
@@ -911,10 +919,10 @@ const matchTaskRunner = (cmd, args, depth, baseDir, visited, ctx) => {
 };
 
 /** Index of a runner's subcommand (first positional after options), or -1. */
-const runnerSubcommand = (seg, from) => {
+const runnerSubcommand = (seg, from, valueOpts) => {
   for (let i = from; i < seg.length; i++) {
     if (seg[i] === '--') break;
-    if (RUNNER_VALUE_OPTS.has(seg[i])) i++;
+    if (valueOpts.has(seg[i])) i++;
     else if (!seg[i].startsWith('-')) return i;
   }
   return -1;
@@ -948,10 +956,11 @@ const matchSegment = (seg, pipedFrom, shell, depth, baseDir, visited, ctx) => {
       continue;
     }
     if (PUBLISHERS.has(name)) {
-      const sub = runnerSubcommand(seg, i + 1);
+      const valueOpts = runnerValueOpts(name);
+      const sub = runnerSubcommand(seg, i + 1, valueOpts);
       if (sub < 0) return null;
       const word = seg[sub];
-      if (word === 'publish' || (word === 'npm' && seg[runnerSubcommand(seg, sub + 1)] === 'publish')) {
+      if (word === 'publish' || (word === 'npm' && seg[runnerSubcommand(seg, sub + 1, valueOpts)] === 'publish')) {
         return `${name} publish`;
       }
       if (
@@ -965,13 +974,14 @@ const matchSegment = (seg, pipedFrom, shell, depth, baseDir, visited, ctx) => {
         continue;
       }
 
-      const { pos, opts } = parseCliArgs(seg.slice(i + 1), RUNNER_VALUE_OPTS);
+      const { pos, opts } = parseCliArgs(seg.slice(i + 1), valueOpts);
       let dirOpt = null;
       const filters = [];
       let recursive = false;
       for (const [flag, val] of opts) {
         if (DIR_OPTS.has(flag) && val) dirOpt = val;
         if (FILTER_OPTS.has(flag) && val) filters.push(val);
+        if (name === 'pnpm' && (flag === '-w' || flag === '--workspace-root')) dirOpt ??= findPnpmRoot(baseDir, ctx);
         if (flag === '-r' || flag === '--recursive' || flag === '-ws' || flag === '--workspaces') recursive = true;
       }
 
@@ -1017,6 +1027,9 @@ const matchSegment = (seg, pipedFrom, shell, depth, baseDir, visited, ctx) => {
     const argList = valueOf(['-argumentlist', '-args']) ?? '';
     return file ? findGuarded(`${file} ${argList.replace(/,/g, ' ')}`, shell, depth + 1, baseDir, visited, ctx) : null;
   }
+  if (rawToken === '.' || cmd === 'source') {
+    return args[0] ? inspectScriptFile(args[0], { allowShellScan: true, forceShell: true }, depth, baseDir, visited, ctx) : null;
+  }
   if (SHELLS.has(cmd)) {
     const flag = args.findIndex((a) => /^(-[a-z]*c|-command|\/c)$/i.test(a));
     if (flag >= 0) return findGuarded(args.slice(flag + 1).join(' '), shell, depth + 1, baseDir, visited, ctx);
@@ -1028,7 +1041,9 @@ const matchSegment = (seg, pipedFrom, shell, depth, baseDir, visited, ctx) => {
     }
     if (POSIX_SHELLS.has(cmd)) {
       const { pos } = parseCliArgs(args, new Set(['-o', '+o']));
-      if (pos[0]) return inspectScriptFile(pos[0], { allowShellScan: true }, depth, baseDir, visited, ctx);
+      const redirected = /^<(?!<)/.test(pos[0] ?? '');
+      const target = redirected ? pos[0].slice(1) || pos[1] : pos[0];
+      if (target) return inspectScriptFile(target, { allowShellScan: true, forceShell: redirected }, depth, baseDir, visited, ctx);
     } else if (cmd === 'pwsh' || cmd === 'powershell') {
       const { pos, opts } = parseCliArgs(args, new Set(['-file', '-f', '-executionpolicy', '-ep', '-workingdirectory', '-wd']));
       const fileOpt = opts.find(([f]) => f.toLowerCase() === '-file' || f.toLowerCase() === '-f')?.[1];

@@ -771,3 +771,55 @@ describe('0.2.3: no new false positives on everyday commands', () => {
     });
   }
 });
+
+describe('0.2.3: review fixes', () => {
+  const proj = makeTempProject({
+    'package.json': JSON.stringify({ scripts: { go: 'vercel --prod' } }),
+    'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+    'packages/a/package.json': JSON.stringify({ name: 'a', scripts: {} }),
+    'scripts/outer.sh': './scripts/inner.sh\n',
+    'scripts/inner.sh': 'git push\n',
+    'scripts/go.sh': 'git push\n',
+    'scripts/go.env': 'git push\n',
+    'packages/release-notes/index.js': '1;\n',
+    'src/deploy/config.ts': '1;\n',
+  });
+  after(() => fs.rmSync(proj, { recursive: true, force: true }));
+  const run = (command, cwd = proj) =>
+    runHook(GUARD_COMMANDS, makeInput({ toolName: 'Bash', toolInput: { command }, agent: 'kitchen-crew:master-chef', cwd }));
+
+  for (const cmd of [
+    'gh api -X PUT repos/{owner}/{repo}/pulls/1/merge',
+    'gh api -XPUT /repos/{owner}/{repo}/pulls/1/merge',
+    'gh api repos/{owner}/{repo}/releases -f tag_name=v1',
+    'pnpm -w go',
+    'pnpm --workspace-root run go',
+    './scripts/outer.sh',
+    'source scripts/go.sh',
+    '. ./scripts/go.sh',
+    'source scripts/go.env',
+    'bash < scripts/go.sh',
+    'sh <scripts/go.sh',
+    'source scripts/deploy.sh',
+    '{ git push; }',
+  ]) {
+    test(`deny: ${cmd}`, () => {
+      expectDecision(run(cmd), 'deny');
+    });
+  }
+
+  test('pnpm -w go from a workspace package reads the root script', () => {
+    expectDecision(run('pnpm -w go', path.join(proj, 'packages', 'a')), 'deny');
+  });
+
+  for (const cmd of [
+    'pnpm -w add -D release-it',
+    'pnpm -w add -D semantic-release',
+    'node packages/release-notes/index.js',
+    'tsx src/deploy/config.ts',
+  ]) {
+    test(`pass: ${cmd}`, () => {
+      expectPass(run(cmd));
+    });
+  }
+});
