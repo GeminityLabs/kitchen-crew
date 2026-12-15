@@ -2,6 +2,21 @@
 
 All notable changes to the kitchen-crew plugin. Each entry says whether projects set up with `/kitchen-crew:setup` need changes. When they do, run `/kitchen-crew:upgrade` in each project after updating the plugin.
 
+## 0.2.3
+
+**Project changes needed: no.**
+
+### Added
+
+- Command guard (`guard-commands.mjs`):
+  - Resolves and recursively scans `package.json` scripts (`npm`, `pnpm`, `yarn`, `bun`, including `pre`/`post` hooks, directory options `--prefix`/`-C`/`--dir`/`--cwd`, and workspace filters via `pnpm-workspace.yaml` or `workspaces`), with cycle protection.
+  - Guards `turbo` (resolving workspace scripts when possible), `nx` targets, `make` targets, and script files (scanning in-project shell scripts, and applying a word-part name check for `deploy`, `release`, `publish`, `ship`, and `promote` when a body cannot be inspected).
+  - Guards `gh api` merge/release REST calls (`PUT .../pulls/<n>/merge`, `POST .../merges` or `.../releases`, following `GET`/`POST` method defaults) and `gh api graphql` mutations (`mergePullRequest`, `enablePullRequestAutoMerge`, `createRelease`).
+
+### Changed
+
+- `README.md`: documented the expanded command guard, the name check, updated limitations, and noted that manual installation excludes safety hooks and `/kitchen-crew:*` commands.
+
 ## 0.2.2
 
 **Project changes needed: optional.** Projects keep working without changes. To use the backlog:
