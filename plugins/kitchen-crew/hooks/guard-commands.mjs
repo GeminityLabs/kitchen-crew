@@ -1,7 +1,7 @@
 // PreToolUse hook (Bash, PowerShell): deny push/merge/release/deploy/publish for subagents, ask in the main session.
 import fs from 'node:fs';
 import path from 'node:path';
-import { crewAgent, decide, failOpen, guardIsOff, isSubagent, readInput, runHook } from './lib.mjs';
+import { decideFor, guardIsOff, normalizeInput, parsePlatform, readInput, runHook } from './lib.mjs';
 
 const GUARDED_CLIS = new Set(['git', 'gh', 'vercel', 'railway', 'supabase', 'eas']);
 const PUBLISHERS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
@@ -1078,43 +1078,33 @@ const matchSegment = (seg, pipedFrom, shell, depth, baseDir, visited, ctx) => {
 
 runHook(() => {
   if (guardIsOff()) return;
+  const platform = parsePlatform();
   const input = readInput();
-  if (input.tool_name !== 'Bash' && input.tool_name !== 'PowerShell') return;
-  const toolInput = input.tool_input;
-  if (toolInput === null || typeof toolInput !== 'object') failOpen('missing tool_input');
-  if (typeof toolInput.command !== 'string') failOpen('tool_input.command is not a string');
-
-  const cwd = typeof input.cwd === 'string' && input.cwd !== '' ? input.cwd : '';
-  const projectDir = typeof process.env.CLAUDE_PROJECT_DIR === 'string' && process.env.CLAUDE_PROJECT_DIR !== ''
-    ? process.env.CLAUDE_PROJECT_DIR
-    : '';
+  const norm = normalizeInput(platform, input);
+  if (!norm) return;
+  const { cwd, projectDir } = norm;
   const ctx = {
     cwd,
-    projectRoot: projectDir || cwd,
+    projectRoot: norm.projectRoot,
     textCache: new Map(),
     jsonCache: new Map(),
     wsCache: new Map(),
   };
 
-  const hit = findGuarded(
-    toolInput.command,
-    input.tool_name === 'Bash' ? 'bash' : 'powershell',
-    0,
-    cwd || projectDir,
-    new Set(),
-    ctx,
-  );
+  const hit = findGuarded(norm.command, norm.shell, 0, cwd || projectDir, new Set(), ctx);
   if (!hit) return;
 
-  if (isSubagent(input)) {
-    const who = crewAgent(input) ?? 'subagent';
-    decide(
+  if (norm.subagent) {
+    const who = norm.agentName ?? 'subagent';
+    decideFor(
+      platform,
       'deny',
       `kitchen-crew: ${who} may not run \`${hit}\`. Do not retry or work around this. ` +
         'Stop and report back to the main session with what you wanted to run and why; the user decides.',
     );
   }
-  decide(
+  decideFor(
+    platform,
     'ask',
     `kitchen-crew: \`${hit}\` pushes, merges, deploys, or publishes. Run it only if you asked for this. ` +
       '(Set KITCHEN_CREW_GUARD=off to disable this check.)',

@@ -40,9 +40,9 @@ export const makeInput = ({ toolName, toolInput, agent, cwd = CWD, extra = {} })
 };
 
 /** Run a hook. `input` may be an object (JSON-encoded) or a raw string. */
-export const runHook = (script, input, { env = makeEnv() } = {}) => {
+export const runHook = (script, input, { env = makeEnv(), args = [] } = {}) => {
   const raw = typeof input === 'string' ? input : JSON.stringify(input);
-  const res = spawnSync(process.execPath, [script], {
+  const res = spawnSync(process.execPath, [script, ...args], {
     input: raw,
     env,
     encoding: 'utf8',
@@ -89,4 +89,57 @@ export const expectPass = (r) => {
 export const expectFailOpen = (r) => {
   expectPass(r);
   assert.ok(r.stderr.trim().length > 0, `expected a warning on stderr\n${describeRun(r)}`);
+};
+
+// ---- Antigravity (agy) helpers ----
+
+export const AGY_ARGS = ['--platform', 'antigravity'];
+
+/** Antigravity PreToolUse input. `sub: true` = subagent (rootConversationId differs). */
+export const makeAgyInput = ({
+  command,
+  sub = false,
+  cwd = CWD,
+  workspacePaths = [CWD],
+  toolName = 'run_command',
+  args,
+  extra = {},
+} = {}) => {
+  const input = {
+    conversationId: 'conv-child',
+    rootConversationId: sub ? 'conv-root' : 'conv-child',
+    workspacePaths,
+    hookEventName: 'PreToolUse',
+    toolCall: {
+      id: 'call_1',
+      name: toolName,
+      args: args ?? (command === undefined ? {} : { CommandLine: command }),
+    },
+  };
+  if (cwd !== undefined) input.cwd = cwd;
+  return { ...input, ...extra };
+};
+
+/** Run guard-commands.mjs as the Antigravity platform. `shell`: 'bash' | 'powershell' (KITCHEN_CREW_SHELL). */
+export const runAgy = (input, { shell = 'bash', env = {}, args = AGY_ARGS } = {}) =>
+  runHook(GUARD_COMMANDS, input, {
+    env: makeEnv({ ...(shell ? { KITCHEN_CREW_SHELL: shell, KITCHEN_CREW_TEST: '1' } : {}), ...env }),
+    args,
+  });
+
+/** Assert exactly one JSON object on stdout with only `decision` and `reason`; returns it. */
+export const expectAgyDecision = (r, decision) => {
+  assert.equal(r.error, undefined, `spawn error: ${r.error}`);
+  assert.equal(r.status, 0, `expected exit 0\n${describeRun(r)}`);
+  let parsed;
+  try {
+    parsed = JSON.parse(r.stdout);
+  } catch {
+    assert.fail(`stdout is not a single JSON object\n${describeRun(r)}`);
+  }
+  assert.deepEqual(Object.keys(parsed).sort(), ['decision', 'reason'], describeRun(r));
+  assert.equal(parsed.decision, decision, describeRun(r));
+  assert.equal(typeof parsed.reason, 'string', describeRun(r));
+  assert.ok(parsed.reason.length > 0, `empty reason\n${describeRun(r)}`);
+  return parsed;
 };
