@@ -1,6 +1,6 @@
 ---
 name: upgrade
-description: Bring a project's kitchen-crew files (CLAUDE.md, scripts/set-stage.sh) up to the current plugin templates, one approved change at a time, keeping the user's own edits.
+description: Bring a project's kitchen-crew files (instructions file, scripts/set-stage.sh) up to the current plugin templates, one approved change at a time, keeping the user's own edits.
 disable-model-invocation: true
 ---
 
@@ -13,16 +13,16 @@ Current templates:
 
 ## Steps
 
-1. **Check the location.** Run `git rev-parse --show-toplevel` and work in that folder. If it is not a git repository, stop and tell the user. If the repo has no `CLAUDE.md` and no `scripts/set-stage.sh`, it was never set up: suggest `/kitchen-crew:setup` and stop.
+1. **Check the location.** Run `git rev-parse --show-toplevel` and work in that folder. If it is not a git repository, stop and tell the user. The project's instructions file is `CLAUDE.md`, or `AGENTS.md` if there is no `CLAUDE.md`. If the repo has no instructions file and no `scripts/set-stage.sh`, it was never set up: suggest `/kitchen-crew:setup` and stop.
 
 2. **Detect versions.**
-   - Project version: the first line of the project's `CLAUDE.md` that matches `<!-- kitchen-crew template: X.Y.Z -->`. If there is no marker, the project is on **0.1.0**.
+   - Project version: the first line of the project's instructions file that matches `<!-- kitchen-crew template: X.Y.Z -->`. If there is no marker, the project is on **0.1.0**.
    - Template version: the same marker in the current template.
    - Tell the user both, for example: "Project: 0.1.0 (no marker). Templates: 0.2.0."
    - If the versions match and step 3 finds no differences, say the project is up to date and stop.
 
 3. **Compare, without changing anything yet.**
-   - **CLAUDE.md:** compare section by section, using the `##` headings as keys.
+   - **Instructions file:** compare section by section, using the `##` headings as keys.
      - *Missing:* a template section with no heading of the same name in the project.
      - *Outdated:* a section present in both, where the template has added rules, steps, or commands that the project's version lacks. Ignore differences in `[..]` placeholders, filled-in values (stack, commands, board owner and number, conventions), and wording the user changed.
      - Sections the user added, or deleted on purpose (such as a stack section that does not apply), are theirs. Never propose removing a user section. Mention a deleted template section only if it is one of: Workflow, kitchen-crew commands, Task tracking, Hard rules.
@@ -42,4 +42,4 @@ Current templates:
 
 - Never overwrite a whole file.
 - Never change anything without the user's "yes" for that item.
-- Only touch `CLAUDE.md` and `scripts/set-stage.sh`.
+- Only touch the instructions file and `scripts/set-stage.sh`.

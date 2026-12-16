@@ -3,12 +3,12 @@
   "owner": {
     "name": "GeminityLabs"
   },
-  "description": "kitchen-crew: a coder, a QA/tester, and a code reviewer subagent for Claude Code, with a spec-first workflow.",
+  "description": "kitchen-crew: a coder, a QA/tester, and a code reviewer subagent for Claude Code and Google Antigravity, with a spec-first workflow.",
   "plugins": [
     {
       "name": "kitchen-crew",
       "source": "./plugins/kitchen-crew",
-      "description": "A small AI dev team for Claude Code: a coder, a QA/tester, and a code reviewer, with a spec-first workflow tracked on GitHub Projects."
+      "description": "A small AI dev team for Claude Code and Google Antigravity: a coder, a QA/tester, and a code reviewer, with a spec-first workflow tracked on GitHub Projects."
     }
   ]
 }

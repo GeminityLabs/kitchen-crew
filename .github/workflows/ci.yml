@@ -10,6 +10,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      AGY_CLI_DISABLE_AUTO_UPDATE: "true"
     steps:
       - uses: actions/checkout@v4
 
@@ -20,7 +22,7 @@ jobs:
       # Always runs: plain JSON parse of every manifest and hooks file, no auth needed.
       - name: Check JSON files parse
         run: |
-          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json; do
+          for f in .claude-plugin/marketplace.json plugins/*/.claude-plugin/plugin.json plugins/*/hooks/hooks.json plugins/kitchen-crew-antigravity/plugin.json plugins/kitchen-crew-antigravity/hooks.json; do
             node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f"
             echo "ok: $f"
           done
@@ -37,5 +39,25 @@ jobs:
           shellcheck --version
           git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
 
-      - name: Hook tests
-        run: node --test "tests/hooks/*.test.mjs"
+      - name: Tests
+        run: node --test "tests/hooks/*.test.mjs" "tests/build/*.test.mjs"
+
+      - name: Antigravity plugin is up to date
+        run: node scripts/build-antigravity.mjs --check
+
+      # The installer is unverified on CI runners, so a failure here must not block the build.
+      - name: Install agy
+        continue-on-error: true
+        run: |
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Blocking when agy is installed; skipped (not failed) when the install did not work.
+      - name: Validate Antigravity plugin
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          if command -v agy >/dev/null; then
+            agy plugin validate plugins/kitchen-crew-antigravity --strict
+          else
+            echo "agy not installed; skipping"
+          fi

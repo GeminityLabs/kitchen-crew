@@ -9,13 +9,13 @@ disable-model-invocation: true
 
 Spec: $ARGUMENTS
 
-You are the coordinator (`kitchen-keeper`). The subagents are `kitchen-crew:poison-taster` (QA/tester), `kitchen-crew:master-chef` (coder), and `kitchen-crew:michelin-judge` (code reviewer). These steps are the workflow; follow them even if the project's `CLAUDE.md` describes an older or shorter one.
+You are the coordinator (`kitchen-keeper`). The subagents are `kitchen-crew:poison-taster` (QA/tester), `kitchen-crew:master-chef` (coder), and `kitchen-crew:michelin-judge` (code reviewer). Delegate to them with your subagent tool, using these names. These steps are the workflow; follow them even if the project's instructions file describes an older or shorter one.
 
 ## 0. Prepare
 
 1. If no spec path was given, or the file does not exist, list the files in `docs/specs/` and ask which one to use. Stop until the user answers.
 2. Read the spec. If it has no testable acceptance criteria, or has open questions that block the work, list them for the user and stop. Suggest `/kitchen-crew:spec` to rework it.
-3. Read the project's `CLAUDE.md`, if there is one, for:
+3. Read the project's instructions file (`CLAUDE.md`, or `AGENTS.md` if there is no `CLAUDE.md`), if there is one, for:
    - **Commands** (typecheck, lint, tests). Pass them to each subagent. If they are missing, let the subagents detect them from `package.json`.
    - **Board settings** in the "Task tracking" section: the project owner and number, and `scripts/set-stage.sh`.
 4. **Decide on tracking.** Tracking is on only if the board owner and number are filled in (not `[..]` placeholders) and `scripts/set-stage.sh` exists. If it is off, say once: "Board tracking skipped: <reason>." and do not mention it again.
@@ -65,6 +65,6 @@ Then ask the user whether to commit.
 
 ## Rules
 
-- Never commit, push, merge, tag, or deploy. The user decides. A hook enforces this for subagents.
+- Never commit, push, merge, tag, or deploy. The user decides. A hook blocks push, merge, deploy, and publish commands for subagents.
 - Never close issues; the project closes them when the PR merges.
 - Stay within the spec. Report problems found outside it instead of fixing them.
