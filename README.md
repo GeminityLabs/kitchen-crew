@@ -1,10 +1,10 @@
 # kitchen-crew
 
-A small AI dev team for [Claude Code](https://code.claude.com), with a spec-first workflow and task tracking on GitHub Projects.
+A small AI dev team for [Claude Code](https://code.claude.com) and Google Antigravity, with a spec-first workflow and task tracking on GitHub Projects.
 
 | Agent | Role | What it does |
 | --- | --- | --- |
-| `kitchen-keeper` | Coordinator | The main Claude Code session. Runs the workflow, delegates, updates the board. |
+| `kitchen-keeper` | Coordinator | The main Claude Code or Antigravity session. Runs the workflow, delegates, updates the board. |
 | `master-chef` | Coder | Implements a task until the tests pass. Stays within the spec's scope. |
 | `poison-taster` | QA / tester | Writes tests from the spec before coding, runs the full suite after. Never edits product code. |
 | `michelin-judge` | Code reviewer | Reviews the diff against the spec and a stack-specific checklist. Read-only. |
@@ -91,6 +91,38 @@ cp plugins/kitchen-crew/skills/setup/templates/CLAUDE.md  <your-repo>/CLAUDE.md
 cp -r plugins/kitchen-crew/skills/setup/templates/scripts <your-repo>/
 ```
 
+## Antigravity
+
+The same agents, skills, and command guard also run in Google Antigravity (checked on the `agy` CLI 1.5.31). The Antigravity plugin is generated from `plugins/kitchen-crew/` into `plugins/kitchen-crew-antigravity/`.
+
+```
+agy plugin install https://github.com/GeminityLabs/kitchen-crew/tree/main/plugins/kitchen-crew-antigravity
+```
+
+Then, in each project:
+
+```
+/kitchen-crew:setup
+```
+
+On Antigravity, setup writes `AGENTS.md` instead of `CLAUDE.md`, because Antigravity reads `AGENTS.md`, not `CLAUDE.md`. If the repo already has a `CLAUDE.md` but no `AGENTS.md`, setup asks before creating `AGENTS.md` and offers to copy your `CLAUDE.md` content into it. Skills and agents read `AGENTS.md` first, and `/kitchen-crew:upgrade` upgrades `AGENTS.md` first. The other commands work the same.
+
+**What works the same**
+
+- The four skills and the three agents.
+- The command guard: guarded commands are denied for subagents and use `force_ask` in the main session, which `agy -p` auto-denies.
+- `KITCHEN_CREW_GUARD=off` turns the guard off.
+
+**Differences and gaps**
+
+- No write-limit hooks. michelin-judge has no write tools and no memory; poison-taster's test-only rule is in its prompt only.
+- `manage_task send_input` (typing into a running shell) is not guarded.
+- Hooks are verified only in the `agy` CLI. The IDE and App are unverified.
+- Models are mapped: `opus` to `pro`, `sonnet` to `flash`.
+- Agent memory and `maxTurns` are Claude-only.
+
+**Warning:** do not install `plugins/kitchen-crew` or use `agy plugin import claude`. In `agy` 1.5.31 the conversion drops the hook script and skips the agents, so the guards are silently off. Install the generated plugin above.
+
 ## GitHub Projects board (one-time)
 
 ```
@@ -154,9 +186,14 @@ Checks (also run in CI):
 ```
 claude plugin validate .
 claude plugin validate plugins/kitchen-crew
-node --test "tests/hooks/*.test.mjs"
+node --test "tests/hooks/*.test.mjs" "tests/build/*.test.mjs"
+node scripts/build-antigravity.mjs --check
 shellcheck plugins/kitchen-crew/skills/setup/templates/scripts/set-stage.sh
 ```
+
+### Contributing
+
+Edit only `plugins/kitchen-crew/`, then run `node scripts/build-antigravity.mjs`. CI fails if `plugins/kitchen-crew-antigravity/` is stale.
 
 ## Repository layout
 
@@ -168,7 +205,10 @@ plugins/kitchen-crew/
   hooks/                               safety hooks (hooks.json and Node scripts)
   skills/setup/                        /kitchen-crew:setup and its templates
   skills/spec/, cook/, upgrade/        the other slash commands
+plugins/kitchen-crew-antigravity/        generated Antigravity plugin (do not edit)
 tests/hooks/                           hook tests (node --test)
+scripts/build-antigravity.mjs          generator for the Antigravity plugin
+tests/build/                           generator tests
 CHANGELOG.md                           release notes
 ```
 

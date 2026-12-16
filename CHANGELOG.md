@@ -2,6 +2,24 @@
 
 All notable changes to the kitchen-crew plugin. Each entry says whether projects set up with `/kitchen-crew:setup` need changes. When they do, run `/kitchen-crew:upgrade` in each project after updating the plugin.
 
+## 0.3.0
+
+**Project changes needed: no.**
+
+### Added
+
+- Antigravity plugin, generated into `plugins/kitchen-crew-antigravity/` (agents, skills, hooks, native manifest). Install it with `agy plugin install`; see the README.
+- Generator `scripts/build-antigravity.mjs` with a `--check` mode for CI.
+- Command guard `--platform antigravity` (deny for subagents, `force_ask` in the main session); the Claude Code behaviour is unchanged.
+- Parity tests that run the same commands through both input formats, and generator tests.
+
+### Changed
+
+- Skills and agents read `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`. The generated Antigravity plugin reads `AGENTS.md` first, and its setup asks before creating `AGENTS.md` next to an existing `CLAUDE.md`.
+- The Antigravity generator resolves `--src`/`--out` against the repo root and refuses to delete an `--out` folder that does not look generated.
+- Plugin and marketplace descriptions are platform-neutral.
+- CI checks that the generated plugin is up to date, parses the generated JSON, runs the build tests, and validates the Antigravity plugin with `agy` (the install is non-blocking; validation runs when `agy` is installed).
+
 ## 0.2.3
 
 **Project changes needed: no.**
