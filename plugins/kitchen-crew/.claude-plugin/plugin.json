@@ -1,6 +1,6 @@
 {
   "name": "kitchen-crew",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "A small AI dev team for Claude Code: master-chef (coder), poison-taster (QA/tester), and michelin-judge (code reviewer), with a spec-first workflow tracked on GitHub Projects.",
   "author": {
     "name": "GeminityLabs"

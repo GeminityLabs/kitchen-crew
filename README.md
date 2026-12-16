@@ -41,7 +41,7 @@ Each step moves the task's issue across the GitHub Projects board, and each agen
 
 The plugin adds `PreToolUse` hooks, so the rails above are enforced, not just requested in prompts:
 
-- **Push, merge, release, deploy, publish.** `git push`, `gh pr merge`, `gh release create`, `vercel deploy`, `vercel --prod`, `vercel promote`, bare `vercel` or `vercel <path>` (both deploy), `vercel redeploy`, `vercel rollback`, `railway up`/`deploy`/`redeploy`, `supabase db push`, `supabase db reset --linked` (or `--db-url`), `supabase functions deploy`, `supabase secrets set`, `eas build`/`submit`/`update`, and `npm`/`pnpm`/`yarn publish`. The hook looks through chains (`&&`, `;`, `|`), `bash -c "..."`, `$(...)`, `if`/`for` blocks, wrappers such as `npx`, `pnpm exec`, `sudo`, and `timeout`, and PowerShell `Invoke-Expression` and `Start-Process`, in both the Bash and PowerShell tools.
+- **Push, merge, release, deploy, publish.** `git push`, `gh pr merge`, `gh release create`, `gh api` merge/release calls (`PUT .../pulls/<n>/merge`, `POST .../merges` or `.../releases`, and GraphQL `mergePullRequest`/`enablePullRequestAutoMerge`/`createRelease` mutations), `vercel deploy`, `vercel --prod`, `vercel promote`, bare `vercel` or `vercel <path>` (both deploy), `vercel redeploy`, `vercel rollback`, `railway up`/`deploy`/`redeploy`, `supabase db push`, `supabase db reset --linked` (or `--db-url`), `supabase functions deploy`, `supabase secrets set`, `eas build`/`submit`/`update`, `npm`/`pnpm`/`yarn publish`, package scripts (`npm`, `pnpm`, `yarn`, `bun`, including `pre`/`post` hooks and workspace filters), task runners (`turbo`, `nx`), `make`, and script files (`./scripts/...`, `bash`, `sh`, `source`, `node`). The hook looks through chains (`&&`, `;`, `|`), `bash -c "..."`, `$(...)`, `if`/`for` blocks, wrappers such as `npx`, `pnpm exec`, `sudo`, and `timeout`, and PowerShell `Invoke-Expression` and `Start-Process`, in both the Bash and PowerShell tools, and recursively scans readable `package.json` scripts and in-project shell scripts. When a command cannot be inspected directly—such as `make` targets, `nx` targets, non-shell scripts, or missing or unreadable `package.json` scripts—a name check catches names containing `deploy`, `release`, `publish`, `ship`, or `promote` as whole word parts (split on `:`, `-`, `_`, `.`, `/`).
   - From a subagent: **denied**, with a message telling the agent to report back to the main session.
   - From the main session: Claude Code **asks** you to confirm.
 - **poison-taster writes only test files**: `*.test.*`, `*.spec.*`, `__tests__/`, `tests/`, `test/`, `e2e/`, `__mocks__/`, `fixtures/`, and Vitest, Playwright, and Detox configs, plus verification reports (`*.verify.md` under `docs/specs/`). It cannot edit the specs themselves.
@@ -53,7 +53,8 @@ The hooks need Node.js on the `PATH`. If a hook cannot run or gets input it does
 
 **Limitations.** The hooks are a guard rail, not a sandbox:
 
-- They match the CLI commands listed above, as Claude writes them. A deploy hidden behind a package script (`pnpm release`), a script file, an alias, or a remote or container shell (`ssh host ...`, `docker run ...`) is not caught.
+- They do not catch shell aliases, commands run inside remote or container shells (`ssh host ...`, `docker run ...`), or `make` and task-runner targets with innocent names (such as `make all` running a deploy).
+- They do not look inside non-shell scripts with innocent names (`node scripts/go.mjs`), scripts started through `run-s`, `npm-run-all`, or `concurrently`, the `bun <script>` shorthand, `yarn workspaces foreach`, `npm version` lifecycle scripts, or `gh api --input -` read from stdin.
 - They do not stop database writes that bypass the Supabase CLI, such as `psql` against a production connection string.
 - The write rules cover the Write and Edit tools only. poison-taster and michelin-judge also have Bash, so a shell command such as `sed -i` or `cat > file` can still change other files; their prompts forbid it, but no hook enforces it.
 
@@ -82,7 +83,7 @@ As plugin agents, their full names carry the plugin prefix, such as `kitchen-cre
 
 ### Manual
 
-Copy the files yourself:
+Copying the files manually gives you the agents and the `CLAUDE.md` template only, with no safety hooks and no `/kitchen-crew:*` commands. The plugin install above is recommended.
 
 ```
 cp plugins/kitchen-crew/agents/*.md ~/.claude/agents/
